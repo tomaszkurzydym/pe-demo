@@ -1,4 +1,4 @@
-# Isar Capital Partners - PE portfolio intelligence on Databricks
+# Cosmos OS by Cosmos Thrace - PE portfolio intelligence for Isar Capital Partners, on Databricks
 
 Live demo of the vision in [Supercharging private equity portfolio returns](https://www.databricks.com/blog/supercharging-private-equity-portfolio-returns):
 a Munich PE firm (Isar Capital Partners, Fund III, EUR 850m) gets one governed view of four PortCos in Switzerland and Poland

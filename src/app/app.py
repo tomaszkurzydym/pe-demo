@@ -16,9 +16,10 @@ LLM = os.getenv("LLM_ENDPOINT", "databricks-meta-llama-3-3-70b-instruct")
 GENIE = os.getenv("GENIE_SPACE_ID")
 ONBOARDING_JOB = os.getenv("ONBOARDING_JOB_ID")
 REFRESH_JOB = os.getenv("REFRESH_JOB_ID")
+LOGO = os.path.join(os.path.dirname(__file__), "static", "cosmos-thrace-logo.svg")
 STD = ["REV", "COGS", "PERS", "RENT", "SGA", "DA", "FIN", "TAX", "CASH", "AR", "INV", "AP", "DEBT", "CAPEX", "NONE"]
 
-st.set_page_config(page_title="Isar Capital - Portfolio Portal", layout="wide")
+st.set_page_config(page_title="Isar Capital | Cosmos OS", page_icon=LOGO, layout="wide")
 w = WorkspaceClient()
 
 
@@ -234,8 +235,8 @@ def copilot():
         st.session_state.chat.append({"role": "assistant", "content": ans})
 
 
-st.sidebar.image("https://upload.wikimedia.org/wikipedia/commons/6/63/Databricks_Logo.png", width=140)
-st.sidebar.markdown("**Isar Capital Partners**  \nFund III portfolio portal")
+st.logo(LOGO, size="large", link="https://cosmosthrace.com")
+st.sidebar.markdown("### Isar Capital\npowered by **Cosmos OS**  \nFund III portfolio portal")
 mode = st.sidebar.radio("Workspace", ["PortCo CFO reporting", "Portfolio Copilot (partners)"])
 if mode.startswith("PortCo"):
     cfo_portal()

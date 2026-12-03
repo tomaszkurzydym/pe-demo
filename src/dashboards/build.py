@@ -195,7 +195,7 @@ def page(name, title, layout):
 def portfolio_dashboard(catalog: str) -> dict:
     pages = [
         page("fund", "Fund overview", [
-            text("## Isar Capital Partners Fund III\nEUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data", 0, 0, 6, 1),
+            text("## Isar Capital Partners Fund III | powered by Cosmos OS\nEUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data", 0, 0, 6, 1),
             counter("Gross NAV", "fund_latest", "nav_eur", 0, 1, fmt=EUR_M),
             counter("Paid-in capital", "fund_latest", "paid_in_eur", 1, 1, fmt=EUR_M),
             counter("Distributions", "fund_latest", "distributions_eur", 2, 1, fmt=EUR_M),
