@@ -10,6 +10,7 @@ import subprocess
 import time
 
 from databricks.sdk import WorkspaceClient
+from databricks.sdk.service import iam
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = "pe-portfolio-portal"
@@ -52,6 +53,10 @@ def main() -> None:
     app = api("PATCH", f"/api/2.0/apps/{APP}", body=body) if APP in names else api("POST", "/api/2.0/apps", body=body)
     sp = app["service_principal_client_id"]
     c = a.hub_catalog
+    partners = next(w.groups.list(filter='displayName eq "isar_partners"'))
+    sp_id = next(w.service_principals.list(filter=f'applicationId eq "{sp}"')).id
+    w.groups.patch(partners.id, operations=[iam.Patch(op=iam.PatchOp.ADD, path="members", value=[{"value": sp_id}])],
+                   schemas=[iam.PatchSchema.URN_IETF_PARAMS_SCIM_API_MESSAGES_2_0_PATCH_OP])
     for g in [f"GRANT USE CATALOG, USE SCHEMA, SELECT, EXECUTE, READ VOLUME, WRITE VOLUME ON CATALOG {c} TO `{sp}`",
               f"GRANT MODIFY ON TABLE {c}.ai.coa_mapping_proposed TO `{sp}`",
               f"GRANT MODIFY ON TABLE {c}.governance.reporting_submissions TO `{sp}`"]:

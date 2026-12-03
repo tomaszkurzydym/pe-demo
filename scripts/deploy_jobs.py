@@ -14,7 +14,7 @@ from databricks.sdk.service import jobs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WS = "/Workspace/Shared/pe-demo/src"
-REFRESH_FILES = "src/hub/02_model.sql,src/hub/04_insights.sql"
+REFRESH_FILES = "src/hub/02_model.sql,src/hub/04_insights.sql,src/hub/06_governance.sql"
 
 
 def job_specs(params: dict) -> dict[str, list[jobs.Task]]:
@@ -30,7 +30,7 @@ def job_specs(params: dict) -> dict[str, list[jobs.Task]]:
         "PE demo - Full rebuild": [run_sql("reference", "src/hub/01_reference.sql"),
                                    run_sql("model", "src/hub/02_model.sql", ["reference"]),
                                    run_sql("documents", "src/hub/03_documents.sql", ["model"]),
-                                   run_sql("insights", "src/hub/04_insights.sql,src/hub/05_semantic.sql", ["documents"])],
+                                   run_sql("insights", "src/hub/04_insights.sql,src/hub/05_semantic.sql,src/hub/06_governance.sql", ["documents"])],
     }
 
 
