@@ -187,7 +187,7 @@ def board_pack_context(question: str) -> pd.DataFrame:
     ids = [k for k, v in PORTCO_WORDS.items() if any(x in ql for x in v)] or list(PORTCO_WORDS)
     return sql(f"""SELECT chunk_id, file_name, page, period, content FROM {HUB}.ai.document_chunks
                    WHERE portco_id IN ({','.join("'" + i + "'" for i in ids)}) AND element_type IN ('text', 'table')
-                   QUALIFY dense_rank() OVER (PARTITION BY portco_id ORDER BY period DESC) <= 2""")
+                   QUALIFY dense_rank() OVER (PARTITION BY portco_id ORDER BY period_month DESC, file_name) <= 2""")
 
 
 def copilot():
