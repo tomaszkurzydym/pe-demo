@@ -16,4 +16,5 @@ CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_gl (portco_id str
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_budget (portco_id string, month date, std_account string, budget_local double);
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_kpis (portco_id string, month date, kpi string, value double, unit string);
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_vendor_ltm (portco_id string, vendor_name string, spend_category string, month date, invoice_count int, amount_local double);
-CREATE TABLE IF NOT EXISTS ${hub_catalog}.ai.coa_mapping_proposed (portco_id string, local_account string, local_account_name string, std_account string, confidence double, rationale string, method string, status string, approved_by string, proposed_at timestamp)
+CREATE TABLE IF NOT EXISTS ${hub_catalog}.ai.coa_mapping_proposed (portco_id string, local_account string, local_account_name string, std_account string, confidence double, rationale string, method string, status string, approved_by string, proposed_at timestamp);
+CREATE TABLE IF NOT EXISTS ${hub_catalog}.governance.reporting_submissions (portco_id string, period date, submitted_by string, submitted_at timestamp, commentary string, status string) COMMENT 'Monthly reporting sign-offs submitted by PortCo CFOs through the portal'
