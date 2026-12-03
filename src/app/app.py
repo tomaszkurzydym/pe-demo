@@ -1,6 +1,7 @@
 """Isar Capital - PortCo CFO reporting portal and Portfolio Copilot (Databricks App, Streamlit)."""
 from __future__ import annotations
 
+import base64
 import io
 import os
 import time
@@ -16,10 +17,14 @@ LLM = os.getenv("LLM_ENDPOINT", "databricks-meta-llama-3-3-70b-instruct")
 GENIE = os.getenv("GENIE_SPACE_ID")
 ONBOARDING_JOB = os.getenv("ONBOARDING_JOB_ID")
 REFRESH_JOB = os.getenv("REFRESH_JOB_ID")
-LOGO = os.path.join(os.path.dirname(__file__), "static", "cosmos-thrace-logo.svg")
+STATIC = os.path.join(os.path.dirname(__file__), "static")
+LOGO = os.path.join(STATIC, "isar-capital-logo.svg")
+ICON = os.path.join(STATIC, "isar-capital-icon.svg")
+with open(os.path.join(STATIC, "cosmos-thrace-logo.svg"), "rb") as _f:
+    COSMOS_IMG = "data:image/svg+xml;base64," + base64.b64encode(_f.read()).decode()
 STD = ["REV", "COGS", "PERS", "RENT", "SGA", "DA", "FIN", "TAX", "CASH", "AR", "INV", "AP", "DEBT", "CAPEX", "NONE"]
 
-st.set_page_config(page_title="Isar Capital | Cosmos OS", page_icon=LOGO, layout="wide")
+st.set_page_config(page_title="Isar Capital | Cosmos OS", page_icon=ICON, layout="wide")
 w = WorkspaceClient()
 
 
@@ -235,8 +240,11 @@ def copilot():
         st.session_state.chat.append({"role": "assistant", "content": ans})
 
 
-st.logo(LOGO, size="large", link="https://cosmosthrace.com")
-st.sidebar.markdown("### Isar Capital\npowered by **Cosmos OS**  \nFund III portfolio portal")
+st.sidebar.image(LOGO, width=230)
+st.sidebar.markdown(
+    f'Fund III portfolio portal<br>powered by <b>Cosmos OS</b> <a href="https://cosmosthrace.com" target="_blank">'
+    f'<img src="{COSMOS_IMG}" height="18" style="vertical-align:middle" alt="Cosmos Thrace"></a>',
+    unsafe_allow_html=True)
 mode = st.sidebar.radio("Workspace", ["PortCo CFO reporting", "Portfolio Copilot (partners)"])
 if mode.startswith("PortCo"):
     cfo_portal()
