@@ -219,7 +219,7 @@ def copilot():
         data = gtable.head(30).to_csv(index=False) if gtable is not None else "(no table)"
         prompt = (f"You are the Portfolio Copilot for Isar Capital Partners, a Munich PE firm. Answer the partner's question in at most 180 words, "
                   f"in English, for an operating/managing partner. Use the numbers from the governed data first, then explain with management commentary. "
-                  f"Cite board-pack sources inline as [file p.N]. End with 1-3 concrete recommended actions. Do not invent numbers.\n\n"
+                  f"Cite governed numbers as [Genie]. Cite board-pack facts with the exact file name and page from the excerpts, e.g. [wisla_board_pack_2026_Q3.pdf p.2]; never write a placeholder like [file p.N]. End with 1-3 concrete recommended actions. Do not invent numbers.\n\n"
                   f"QUESTION: {q}\n\nGOVERNED DATA (Genie): {gtext}\n{data}\n\nBOARD PACK EXCERPTS:\n{ctx}")
         with st.spinner("Writing answer..."):
             out = w.serving_endpoints.query(LLM, messages=[ChatMessage(role=ChatMessageRole.USER, content=prompt)], max_tokens=600)
