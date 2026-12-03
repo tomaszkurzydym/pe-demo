@@ -143,15 +143,23 @@ def chart(kind, title, dataset, x_col, y_cols, x, y, w=3, h=6, color=None, x_typ
 def table(title, dataset, cols, x, y, w=6, h=6, formats=None):
     formats = formats or {}
     columns = []
-    for c in cols:
-        col = {"fieldName": c, "displayName": c.replace("_", " ")}
-        if c in formats:
+    for i, c in enumerate(cols):
+        num = c in formats
+        col = {"fieldName": c, "displayName": c.replace("_", " "), "title": c.replace("_", " "), "order": 100000 + i,
+               "type": "float" if num else "string", "displayAs": "number" if num else "string",
+               "alignContent": "right" if num else "left", "visible": True, "allowSearch": False, "allowHTML": False,
+               "highlightLinks": False, "useMonospaceFont": False, "preserveWhitespace": False,
+               "booleanValues": ["false", "true"], "dateTimeFormat": "YYYY-MM-DD",
+               "imageUrlTemplate": "{{ @ }}", "imageTitleTemplate": "{{ @ }}", "imageWidth": "", "imageHeight": "",
+               "linkUrlTemplate": "{{ @ }}", "linkTextTemplate": "{{ @ }}", "linkTitleTemplate": "{{ @ }}", "linkOpenInNewTab": True}
+        if num:
             col["numberFormat"] = formats[c]
         columns.append(col)
     return {"widget": {"name": _id("table"), "queries": query(dataset, cols),
                        "spec": {"version": 1, "widgetType": "table", "encodings": {"columns": columns},
                                 "frame": {"showTitle": True, "title": title}, "allowHTMLByDefault": False,
-                                "itemsPerPage": 25, "condensed": True, "withRowNumber": False}},
+                                "itemsPerPage": 25, "paginationSize": "default", "invisibleColumns": [],
+                                "condensed": True, "withRowNumber": False}},
             "position": pos(x, y, w, h)}
 
 

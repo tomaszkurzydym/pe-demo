@@ -30,7 +30,7 @@ def main() -> None:
     w = WorkspaceClient(profile=a.profile) if a.profile else WorkspaceClient()
     wh = next(x.id for x in w.warehouses.list())
     w.workspace.mkdirs(PARENT)
-    existing = {d.display_name: d for d in w.lakeview.list() if d.parent_path == PARENT}
+    existing = {d.display_name: d for d in w.lakeview.list() if d.parent_path in (PARENT, None)}  # list() may omit parent_path
     for file, name in DASHBOARDS.items():
         spec = json.load(open(os.path.join(ROOT, "src/dashboards", file)))
         for d in spec["datasets"]:
