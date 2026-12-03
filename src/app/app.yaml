@@ -1,0 +1,16 @@
+command: ["streamlit", "run", "app.py"]
+env:
+  - name: HUB_CATALOG
+    value: isar_hub
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: LLM_ENDPOINT
+    valueFrom: serving-endpoint
+  - name: GENIE_SPACE_ID
+    valueFrom: genie-space
+  - name: ONBOARDING_JOB_ID
+    valueFrom: onboarding-job
+  - name: REFRESH_JOB_ID
+    valueFrom: refresh-job
+  - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+    value: "false"

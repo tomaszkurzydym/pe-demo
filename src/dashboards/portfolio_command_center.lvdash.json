@@ -1,0 +1,3193 @@
+{
+ "datasets": [
+  {
+   "name": "covenant_latest",
+   "displayName": "covenant latest",
+   "queryLines": [
+    "SELECT portco_name, covenant, test_date, actual, threshold, headroom_pct FROM isar_hub.portfolio.fact_covenant_tests\nQUALIFY test_date = max(test_date) OVER (PARTITION BY portco_id)"
+   ]
+  },
+  {
+   "name": "covenant_outlook",
+   "displayName": "covenant outlook",
+   "queryLines": [
+    "SELECT portco_name, test_date, kind, net_leverage, threshold, headroom_pct, breach FROM isar_hub.portfolio.fact_covenant_outlook WHERE test_date >= '2025-03-31'"
+   ]
+  },
+  {
+   "name": "freshness",
+   "displayName": "freshness",
+   "queryLines": [
+    "SELECT p.name portco_name, p.reporting_channel, s.source, date_format(max(s.month), 'MMM yyyy') latest_period, count(DISTINCT s.local_account) gl_accounts\nFROM isar_hub.portfolio.silver_gl_local s JOIN isar_hub.reference.dim_portco p USING (portco_id) GROUP BY ALL"
+   ]
+  },
+  {
+   "name": "fund_latest",
+   "displayName": "fund latest",
+   "queryLines": [
+    "SELECT * FROM isar_hub.reference.fund_performance_quarterly\nWHERE valuation_date = (SELECT max(valuation_date) FROM isar_hub.reference.fund_performance_quarterly)"
+   ]
+  },
+  {
+   "name": "kpis",
+   "displayName": "kpis",
+   "queryLines": [
+    "SELECT p.name portco_name, k.month, k.kpi, k.value, k.unit FROM isar_hub.portfolio.fact_operating_kpis k JOIN isar_hub.reference.dim_portco p USING (portco_id)\nWHERE k.month >= '2024-01-01'"
+   ]
+  },
+  {
+   "name": "nav_by_portco",
+   "displayName": "nav by portco",
+   "queryLines": [
+    "SELECT v.valuation_date, p.name portco_name, v.fund_nav_eur, v.gross_moic, v.gross_irr, v.ev_multiple\nFROM isar_hub.reference.valuation_quarterly v JOIN isar_hub.reference.dim_portco p USING (portco_id) WHERE NOT v.is_entry"
+   ]
+  },
+  {
+   "name": "pnl_monthly",
+   "displayName": "pnl monthly",
+   "queryLines": [
+    "SELECT f.portco_name, f.month, f.revenue_eur, f.budget_revenue_eur, f.py_revenue_eur, f.ebitda_eur, f.budget_ebitda_eur, f.py_ebitda_eur,\n       f.ebitda_margin, f.gross_margin, f.net_debt_eur, f.cash_eur, f.capex_eur, f.ltm_ebitda_eur\nFROM isar_hub.portfolio.fact_pnl_monthly f WHERE f.month >= '2024-01-01' AND (f.revenue_eur IS NOT NULL OR f.month <= '2026-12-01')"
+   ]
+  },
+  {
+   "name": "portfolio_summary",
+   "displayName": "portfolio summary",
+   "queryLines": [
+    "WITH last AS (SELECT portco_id, max(month) m FROM isar_hub.portfolio.fact_pnl_monthly WHERE revenue_eur IS NOT NULL GROUP BY ALL),\nytd AS (\n  SELECT f.portco_id, sum(f.revenue_eur) ytd_rev, sum(f.budget_revenue_eur) ytd_bud_rev, sum(f.ebitda_eur) ytd_ebitda,\n         sum(f.budget_ebitda_eur) ytd_bud_ebitda, sum(f.py_ebitda_eur) ytd_py_ebitda\n  FROM isar_hub.portfolio.fact_pnl_monthly f JOIN last l ON f.portco_id = l.portco_id AND year(f.month) = year(l.m) AND f.month <= l.m GROUP BY ALL),\ncur AS (SELECT f.* FROM isar_hub.portfolio.fact_pnl_monthly f JOIN last l ON f.portco_id = l.portco_id AND f.month = l.m),\ncov AS (SELECT portco_id, min_by(headroom_pct, headroom_pct) min_headroom, min_by(covenant, headroom_pct) tightest_covenant\n        FROM isar_hub.portfolio.fact_covenant_tests WHERE test_date = (SELECT max(test_date) FROM isar_hub.portfolio.fact_covenant_tests t WHERE t.portco_id = fact_covenant_tests.portco_id) GROUP BY ALL),\nval AS (SELECT portco_id, max_by(fund_nav_eur, valuation_date) nav, max_by(gross_moic, valuation_date) moic, max_by(gross_irr, valuation_date) irr\n        FROM isar_hub.reference.valuation_quarterly GROUP BY ALL)\nSELECT p.name portco_name, p.country, p.sector, p.currency, p.entry_date, p.reporting_channel,\n       cur.ltm_revenue_eur, cur.ltm_ebitda_eur, cur.ltm_ebitda_eur / cur.ltm_revenue_eur ltm_ebitda_margin,\n       ytd.ytd_ebitda / ytd.ytd_bud_ebitda - 1 ebitda_vs_budget, ytd.ytd_ebitda / ytd.ytd_py_ebitda - 1 ebitda_vs_py,\n       cur.net_debt_local / cur.ltm_ebitda_local net_leverage, cov.min_headroom covenant_headroom,\n       val.nav, val.moic, val.irr, date_format(l.m, 'MMM yyyy') latest_month,\n       CASE WHEN cov.min_headroom < 0.05 OR ytd.ytd_ebitda / ytd.ytd_bud_ebitda < 0.85 THEN 'Red'\n            WHEN cov.min_headroom < 0.15 OR ytd.ytd_ebitda / ytd.ytd_bud_ebitda < 0.95 THEN 'Amber' ELSE 'Green' END rag\nFROM isar_hub.reference.dim_portco p JOIN last l USING (portco_id) JOIN cur USING (portco_id) JOIN ytd USING (portco_id)\nLEFT JOIN cov USING (portco_id) LEFT JOIN val USING (portco_id)"
+   ]
+  },
+  {
+   "name": "synergies",
+   "displayName": "synergies",
+   "queryLines": [
+    "SELECT s.vendor_group, s.spend_category, p.name portco_name, s.ltm_spend_eur, s.indicative_saving_eur, s.portcos_using_vendor\nFROM isar_hub.portfolio.fact_procurement_synergies s JOIN isar_hub.reference.dim_portco p USING (portco_id)"
+   ]
+  },
+  {
+   "name": "value_bridge",
+   "displayName": "value bridge",
+   "queryLines": [
+    "WITH e AS (SELECT * FROM isar_hub.reference.valuation_quarterly WHERE is_entry),\nn AS (SELECT * FROM isar_hub.reference.valuation_quarterly QUALIFY valuation_date = max(valuation_date) OVER (PARTITION BY portco_id))\nSELECT p.name portco_name, d.driver, d.value_eur FROM e JOIN n USING (portco_id) JOIN isar_hub.reference.dim_portco p USING (portco_id)\nLATERAL VIEW stack(3, '1 EBITDA growth', (n.ltm_ebitda_eur - e.ltm_ebitda_eur) * e.ev_multiple * e.ownership_pct,\n                      '2 Multiple expansion', (n.ev_multiple - e.ev_multiple) * n.ltm_ebitda_eur * e.ownership_pct,\n                      '3 Deleveraging', (e.net_debt_eur - n.net_debt_eur) * e.ownership_pct) d AS driver, value_eur\nWHERE NOT n.is_entry"
+   ]
+  },
+  {
+   "name": "vcp",
+   "displayName": "vcp",
+   "queryLines": [
+    "SELECT p.name portco_name, i.initiative_id, i.lever, i.initiative, i.owner, i.status, i.due_date, i.target_run_rate_ebitda_eur_k, i.realised_run_rate_ebitda_eur_k,\n       i.planned_progress_pct / 100 planned_progress, i.realised_progress_pct / 100 realised_progress\nFROM isar_hub.reference.vcp_initiatives i JOIN isar_hub.reference.dim_portco p USING (portco_id)"
+   ]
+  },
+  {
+   "name": "vcp_tracking",
+   "displayName": "vcp tracking",
+   "queryLines": [
+    "SELECT p.name portco_name, t.month, sum(t.planned_run_rate_eur_k) planned_k, sum(t.realised_run_rate_eur_k) realised_k\nFROM isar_hub.reference.vcp_tracking_monthly t JOIN isar_hub.reference.vcp_initiatives i USING (initiative_id) JOIN isar_hub.reference.dim_portco p USING (portco_id) GROUP BY ALL"
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "name": "fund",
+   "displayName": "Fund overview",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layout": [
+    {
+     "widget": {
+      "name": "text_1",
+      "multilineTextboxSpec": {
+       "lines": [
+        "## Isar Capital Partners Fund III\n",
+        "powered by **Cosmos OS** | EUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data\n"
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 6,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "counter_2",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "fund_latest",
+         "fields": [
+          {
+           "name": "nav_eur",
+           "expression": "`nav_eur`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "nav_eur",
+         "displayName": "Gross NAV",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Gross NAV"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "counter_3",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "fund_latest",
+         "fields": [
+          {
+           "name": "paid_in_eur",
+           "expression": "`paid_in_eur`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "paid_in_eur",
+         "displayName": "Paid-in capital",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Paid-in capital"
+       }
+      }
+     },
+     "position": {
+      "x": 1,
+      "y": 2,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "counter_4",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "fund_latest",
+         "fields": [
+          {
+           "name": "distributions_eur",
+           "expression": "`distributions_eur`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "distributions_eur",
+         "displayName": "Distributions",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Distributions"
+       }
+      }
+     },
+     "position": {
+      "x": 2,
+      "y": 2,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "counter_5",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "fund_latest",
+         "fields": [
+          {
+           "name": "tvpi",
+           "expression": "`tvpi`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "tvpi",
+         "displayName": "Gross TVPI",
+         "format": {
+          "type": "number-plain",
+          "decimalPlaces": {
+           "type": "exact",
+           "places": 2
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Gross TVPI"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 2,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "counter_6",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "fund_latest",
+         "fields": [
+          {
+           "name": "dpi",
+           "expression": "`dpi`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "dpi",
+         "displayName": "DPI",
+         "format": {
+          "type": "number-plain",
+          "decimalPlaces": {
+           "type": "exact",
+           "places": 2
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "DPI"
+       }
+      }
+     },
+     "position": {
+      "x": 4,
+      "y": 2,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "counter_7",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "fund_latest",
+         "fields": [
+          {
+           "name": "gross_irr",
+           "expression": "`gross_irr`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "gross_irr",
+         "displayName": "Gross IRR",
+         "format": {
+          "type": "number-percent",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Gross IRR"
+       }
+      }
+     },
+     "position": {
+      "x": 5,
+      "y": 2,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "bar_8",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "nav_by_portco",
+         "fields": [
+          {
+           "name": "valuation_date",
+           "expression": "`valuation_date`"
+          },
+          {
+           "name": "fund_nav_eur",
+           "expression": "`fund_nav_eur`"
+          },
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "valuation_date",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "valuation date"
+        },
+        "y": {
+         "fieldName": "fund_nav_eur",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "fund nav eur",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "color": {
+         "fieldName": "portco_name",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "portco name"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "NAV by portfolio company"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 4,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "bar_9",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "value_bridge",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "value_eur",
+           "expression": "`value_eur`"
+          },
+          {
+           "name": "driver",
+           "expression": "`driver`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "portco_name",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "portco name"
+        },
+        "y": {
+         "fieldName": "value_eur",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "value eur",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "color": {
+         "fieldName": "driver",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "driver"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Value creation since entry (fund share)",
+        "showDescription": true,
+        "description": "EBITDA growth at entry multiple, multiple change, and net-debt reduction"
+       },
+       "mark": {
+        "layout": "group"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 4,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "table_10",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "portfolio_summary",
+         "fields": [
+          {
+           "name": "rag",
+           "expression": "`rag`"
+          },
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "country",
+           "expression": "`country`"
+          },
+          {
+           "name": "sector",
+           "expression": "`sector`"
+          },
+          {
+           "name": "latest_month",
+           "expression": "`latest_month`"
+          },
+          {
+           "name": "ltm_revenue_eur",
+           "expression": "`ltm_revenue_eur`"
+          },
+          {
+           "name": "ltm_ebitda_eur",
+           "expression": "`ltm_ebitda_eur`"
+          },
+          {
+           "name": "ltm_ebitda_margin",
+           "expression": "`ltm_ebitda_margin` * 100"
+          },
+          {
+           "name": "ebitda_vs_budget",
+           "expression": "`ebitda_vs_budget` * 100"
+          },
+          {
+           "name": "ebitda_vs_py",
+           "expression": "`ebitda_vs_py` * 100"
+          },
+          {
+           "name": "net_leverage",
+           "expression": "`net_leverage`"
+          },
+          {
+           "name": "covenant_headroom",
+           "expression": "`covenant_headroom` * 100"
+          },
+          {
+           "name": "nav",
+           "expression": "`nav`"
+          },
+          {
+           "name": "moic",
+           "expression": "`moic`"
+          },
+          {
+           "name": "irr",
+           "expression": "`irr` * 100"
+          },
+          {
+           "name": "reporting_channel",
+           "expression": "`reporting_channel`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "rag",
+          "displayName": "rag",
+          "title": "rag",
+          "order": 100000,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "portco name",
+          "title": "portco name",
+          "order": 100001,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "country",
+          "displayName": "country",
+          "title": "country",
+          "order": 100002,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "sector",
+          "displayName": "sector",
+          "title": "sector",
+          "order": 100003,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "latest_month",
+          "displayName": "latest month",
+          "title": "latest month",
+          "order": 100004,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "ltm_revenue_eur",
+          "displayName": "ltm revenue eur",
+          "title": "ltm revenue eur",
+          "order": 100005,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "\u20ac0.0,,\"m\""
+         },
+         {
+          "fieldName": "ltm_ebitda_eur",
+          "displayName": "ltm ebitda eur",
+          "title": "ltm ebitda eur",
+          "order": 100006,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "\u20ac0.0,,\"m\""
+         },
+         {
+          "fieldName": "ltm_ebitda_margin",
+          "displayName": "ltm ebitda margin",
+          "title": "ltm ebitda margin",
+          "order": 100007,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.0\"%\""
+         },
+         {
+          "fieldName": "ebitda_vs_budget",
+          "displayName": "ebitda vs budget",
+          "title": "ebitda vs budget",
+          "order": 100008,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "+0.0%;-0.0\"%\""
+         },
+         {
+          "fieldName": "ebitda_vs_py",
+          "displayName": "ebitda vs py",
+          "title": "ebitda vs py",
+          "order": 100009,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "+0.0%;-0.0\"%\""
+         },
+         {
+          "fieldName": "net_leverage",
+          "displayName": "net leverage",
+          "title": "net leverage",
+          "order": 100010,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.00\"x\""
+         },
+         {
+          "fieldName": "covenant_headroom",
+          "displayName": "covenant headroom",
+          "title": "covenant headroom",
+          "order": 100011,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.0\"%\""
+         },
+         {
+          "fieldName": "nav",
+          "displayName": "nav",
+          "title": "nav",
+          "order": 100012,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "\u20ac0.0,,\"m\""
+         },
+         {
+          "fieldName": "moic",
+          "displayName": "moic",
+          "title": "moic",
+          "order": 100013,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.00\"x\""
+         },
+         {
+          "fieldName": "irr",
+          "displayName": "irr",
+          "title": "irr",
+          "order": 100014,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.0\"%\""
+         },
+         {
+          "fieldName": "reporting_channel",
+          "displayName": "reporting channel",
+          "title": "reporting channel",
+          "order": 100015,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Portfolio at a glance"
+       },
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "invisibleColumns": [],
+       "condensed": true,
+       "withRowNumber": false
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 10,
+      "width": 6,
+      "height": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "monitoring",
+   "displayName": "Portfolio monitoring",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layout": [
+    {
+     "widget": {
+      "name": "filter_11",
+      "queries": [
+       {
+        "name": "f_pnl_monthly_portco_name",
+        "query": {
+         "datasetName": "pnl_monthly",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       },
+       {
+        "name": "f_covenant_outlook_portco_name",
+        "query": {
+         "datasetName": "covenant_outlook",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       },
+       {
+        "name": "f_covenant_latest_portco_name",
+        "query": {
+         "datasetName": "covenant_latest",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-single-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_pnl_monthly_portco_name"
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_covenant_outlook_portco_name"
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_covenant_latest_portco_name"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Portfolio company"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     }
+    },
+    {
+     "widget": {
+      "name": "line_12",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "pnl_monthly",
+         "fields": [
+          {
+           "name": "month",
+           "expression": "`month`"
+          },
+          {
+           "name": "revenue_eur",
+           "expression": "`revenue_eur`"
+          },
+          {
+           "name": "budget_revenue_eur",
+           "expression": "`budget_revenue_eur`"
+          },
+          {
+           "name": "py_revenue_eur",
+           "expression": "`py_revenue_eur`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "month",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "month"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "revenue_eur",
+           "displayName": "revenue eur"
+          },
+          {
+           "fieldName": "budget_revenue_eur",
+           "displayName": "budget revenue eur"
+          },
+          {
+           "fieldName": "py_revenue_eur",
+           "displayName": "py revenue eur"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Revenue: actual vs budget vs prior year (EUR)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 1,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "line_13",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "pnl_monthly",
+         "fields": [
+          {
+           "name": "month",
+           "expression": "`month`"
+          },
+          {
+           "name": "ebitda_eur",
+           "expression": "`ebitda_eur`"
+          },
+          {
+           "name": "budget_ebitda_eur",
+           "expression": "`budget_ebitda_eur`"
+          },
+          {
+           "name": "py_ebitda_eur",
+           "expression": "`py_ebitda_eur`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "month",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "month"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "ebitda_eur",
+           "displayName": "ebitda eur"
+          },
+          {
+           "fieldName": "budget_ebitda_eur",
+           "displayName": "budget ebitda eur"
+          },
+          {
+           "fieldName": "py_ebitda_eur",
+           "displayName": "py ebitda eur"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "EBITDA: actual vs budget vs prior year (EUR)"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 1,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "line_14",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "covenant_outlook",
+         "fields": [
+          {
+           "name": "test_date",
+           "expression": "`test_date`"
+          },
+          {
+           "name": "net_leverage",
+           "expression": "`net_leverage`"
+          },
+          {
+           "name": "threshold",
+           "expression": "`threshold`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "test_date",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "test date"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "net_leverage",
+           "displayName": "net leverage"
+          },
+          {
+           "fieldName": "threshold",
+           "displayName": "threshold"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Net leverage covenant: actual and AI forecast",
+        "showDescription": true,
+        "description": "ai_forecast projection of LTM EBITDA and net debt against the facility's step-down schedule"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 7,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "table_15",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "covenant_latest",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "covenant",
+           "expression": "`covenant`"
+          },
+          {
+           "name": "test_date",
+           "expression": "`test_date`"
+          },
+          {
+           "name": "actual",
+           "expression": "`actual`"
+          },
+          {
+           "name": "threshold",
+           "expression": "`threshold`"
+          },
+          {
+           "name": "headroom_pct",
+           "expression": "`headroom_pct` * 100"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "portco_name",
+          "displayName": "portco name",
+          "title": "portco name",
+          "order": 100000,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "covenant",
+          "displayName": "covenant",
+          "title": "covenant",
+          "order": 100001,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "test_date",
+          "displayName": "test date",
+          "title": "test date",
+          "order": 100002,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "actual",
+          "displayName": "actual",
+          "title": "actual",
+          "order": 100003,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.00"
+         },
+         {
+          "fieldName": "threshold",
+          "displayName": "threshold",
+          "title": "threshold",
+          "order": 100004,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "headroom_pct",
+          "displayName": "headroom pct",
+          "title": "headroom pct",
+          "order": 100005,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0.0\"%\""
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Latest covenant tests"
+       },
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "invisibleColumns": [],
+       "condensed": true,
+       "withRowNumber": false
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 7,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "table_16",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "freshness",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "reporting_channel",
+           "expression": "`reporting_channel`"
+          },
+          {
+           "name": "source",
+           "expression": "`source`"
+          },
+          {
+           "name": "latest_period",
+           "expression": "`latest_period`"
+          },
+          {
+           "name": "gl_accounts",
+           "expression": "`gl_accounts`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "portco_name",
+          "displayName": "portco name",
+          "title": "portco name",
+          "order": 100000,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "reporting_channel",
+          "displayName": "reporting channel",
+          "title": "reporting channel",
+          "order": 100001,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "source",
+          "displayName": "source",
+          "title": "source",
+          "order": 100002,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "latest_period",
+          "displayName": "latest period",
+          "title": "latest period",
+          "order": 100003,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "gl_accounts",
+          "displayName": "gl accounts",
+          "title": "gl accounts",
+          "order": 100004,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Data freshness by source"
+       },
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "invisibleColumns": [],
+       "condensed": true,
+       "withRowNumber": false
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 13,
+      "width": 6,
+      "height": 4
+     }
+    }
+   ]
+  },
+  {
+   "name": "deepdive",
+   "displayName": "PortCo deep dive",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layout": [
+    {
+     "widget": {
+      "name": "filter_17",
+      "queries": [
+       {
+        "name": "f_kpis_portco_name",
+        "query": {
+         "datasetName": "kpis",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       },
+       {
+        "name": "f_pnl_monthly_portco_name",
+        "query": {
+         "datasetName": "pnl_monthly",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-single-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_kpis_portco_name"
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_pnl_monthly_portco_name"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Portfolio company"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     }
+    },
+    {
+     "widget": {
+      "name": "filter_18",
+      "queries": [
+       {
+        "name": "f_kpis_kpi",
+        "query": {
+         "datasetName": "kpis",
+         "fields": [
+          {
+           "name": "kpi",
+           "expression": "`kpi`"
+          },
+          {
+           "name": "kpi_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-single-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "kpi",
+          "displayName": "KPI",
+          "queryName": "f_kpis_kpi"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "KPI"
+       }
+      }
+     },
+     "position": {
+      "x": 2,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     }
+    },
+    {
+     "widget": {
+      "name": "line_19",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "kpis",
+         "fields": [
+          {
+           "name": "month",
+           "expression": "`month`"
+          },
+          {
+           "name": "value",
+           "expression": "`value`"
+          },
+          {
+           "name": "kpi",
+           "expression": "`kpi`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "month",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "month"
+        },
+        "y": {
+         "fieldName": "value",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "value"
+        },
+        "color": {
+         "fieldName": "kpi",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "kpi"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Operating KPI trend"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 1,
+      "width": 6,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "line_20",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "pnl_monthly",
+         "fields": [
+          {
+           "name": "month",
+           "expression": "`month`"
+          },
+          {
+           "name": "ebitda_margin",
+           "expression": "`ebitda_margin`"
+          },
+          {
+           "name": "gross_margin",
+           "expression": "`gross_margin`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "month",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "month"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "ebitda_margin",
+           "displayName": "ebitda margin"
+          },
+          {
+           "fieldName": "gross_margin",
+           "displayName": "gross margin"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "EBITDA margin and gross margin"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 7,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "bar_21",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "pnl_monthly",
+         "fields": [
+          {
+           "name": "month",
+           "expression": "`month`"
+          },
+          {
+           "name": "net_debt_eur",
+           "expression": "`net_debt_eur`"
+          },
+          {
+           "name": "cash_eur",
+           "expression": "`cash_eur`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "month",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "month"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "net_debt_eur",
+           "displayName": "net debt eur"
+          },
+          {
+           "fieldName": "cash_eur",
+           "displayName": "cash eur"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Net debt and cash (EUR)"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 7,
+      "width": 3,
+      "height": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "vcp",
+   "displayName": "Value creation plan",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layout": [
+    {
+     "widget": {
+      "name": "filter_22",
+      "queries": [
+       {
+        "name": "f_vcp_portco_name",
+        "query": {
+         "datasetName": "vcp",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       },
+       {
+        "name": "f_vcp_tracking_portco_name",
+        "query": {
+         "datasetName": "vcp_tracking",
+         "fields": [
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "portco_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-single-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_vcp_portco_name"
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "Portfolio company",
+          "queryName": "f_vcp_tracking_portco_name"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Portfolio company"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     }
+    },
+    {
+     "widget": {
+      "name": "line_23",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "vcp_tracking",
+         "fields": [
+          {
+           "name": "month",
+           "expression": "`month`"
+          },
+          {
+           "name": "planned_k",
+           "expression": "`planned_k`"
+          },
+          {
+           "name": "realised_k",
+           "expression": "`realised_k`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "month",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "month"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "planned_k",
+           "displayName": "planned k"
+          },
+          {
+           "fieldName": "realised_k",
+           "displayName": "realised k"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "VCP run-rate EBITDA: plan vs realised (EUR k)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 1,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "bar_24",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "vcp",
+         "fields": [
+          {
+           "name": "initiative_id",
+           "expression": "`initiative_id`"
+          },
+          {
+           "name": "target_run_rate_ebitda_eur_k",
+           "expression": "`target_run_rate_ebitda_eur_k`"
+          },
+          {
+           "name": "realised_run_rate_ebitda_eur_k",
+           "expression": "`realised_run_rate_ebitda_eur_k`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "initiative_id",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "initiative id"
+        },
+        "y": {
+         "scale": {
+          "type": "quantitative"
+         },
+         "fields": [
+          {
+           "fieldName": "target_run_rate_ebitda_eur_k",
+           "displayName": "target run rate ebitda eur k"
+          },
+          {
+           "fieldName": "realised_run_rate_ebitda_eur_k",
+           "displayName": "realised run rate ebitda eur k"
+          }
+         ]
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Target vs realised run-rate EBITDA by initiative (EUR k)"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 1,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "table_25",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "vcp",
+         "fields": [
+          {
+           "name": "status",
+           "expression": "`status`"
+          },
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "initiative_id",
+           "expression": "`initiative_id`"
+          },
+          {
+           "name": "lever",
+           "expression": "`lever`"
+          },
+          {
+           "name": "initiative",
+           "expression": "`initiative`"
+          },
+          {
+           "name": "owner",
+           "expression": "`owner`"
+          },
+          {
+           "name": "due_date",
+           "expression": "`due_date`"
+          },
+          {
+           "name": "planned_progress",
+           "expression": "`planned_progress` * 100"
+          },
+          {
+           "name": "realised_progress",
+           "expression": "`realised_progress` * 100"
+          },
+          {
+           "name": "target_run_rate_ebitda_eur_k",
+           "expression": "`target_run_rate_ebitda_eur_k`"
+          },
+          {
+           "name": "realised_run_rate_ebitda_eur_k",
+           "expression": "`realised_run_rate_ebitda_eur_k`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "status",
+          "displayName": "status",
+          "title": "status",
+          "order": 100000,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "portco name",
+          "title": "portco name",
+          "order": 100001,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "initiative_id",
+          "displayName": "initiative id",
+          "title": "initiative id",
+          "order": 100002,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "lever",
+          "displayName": "lever",
+          "title": "lever",
+          "order": 100003,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "initiative",
+          "displayName": "initiative",
+          "title": "initiative",
+          "order": 100004,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "owner",
+          "displayName": "owner",
+          "title": "owner",
+          "order": 100005,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "due_date",
+          "displayName": "due date",
+          "title": "due date",
+          "order": 100006,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "planned_progress",
+          "displayName": "planned progress",
+          "title": "planned progress",
+          "order": 100007,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0\"%\""
+         },
+         {
+          "fieldName": "realised_progress",
+          "displayName": "realised progress",
+          "title": "realised progress",
+          "order": 100008,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "0\"%\""
+         },
+         {
+          "fieldName": "target_run_rate_ebitda_eur_k",
+          "displayName": "target run rate ebitda eur k",
+          "title": "target run rate ebitda eur k",
+          "order": 100009,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "realised_run_rate_ebitda_eur_k",
+          "displayName": "realised run rate ebitda eur k",
+          "title": "realised run rate ebitda eur k",
+          "order": 100010,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Initiatives"
+       },
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "invisibleColumns": [],
+       "condensed": true,
+       "withRowNumber": false
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 7,
+      "width": 6,
+      "height": 7
+     }
+    }
+   ]
+  },
+  {
+   "name": "synergies",
+   "displayName": "Portfolio synergies",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layout": [
+    {
+     "widget": {
+      "name": "text_26",
+      "multilineTextboxSpec": {
+       "lines": [
+        "### Shared vendors across PortCos\n",
+        "Vendor names from four ERPs resolved to parent groups with `ai_query`; indicative saving assumes 6% from group purchasing.\n"
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 6,
+      "height": 1
+     }
+    },
+    {
+     "widget": {
+      "name": "bar_27",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "synergies",
+         "fields": [
+          {
+           "name": "vendor_group",
+           "expression": "`vendor_group`"
+          },
+          {
+           "name": "ltm_spend_eur",
+           "expression": "`ltm_spend_eur`"
+          },
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "vendor_group",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "vendor group"
+        },
+        "y": {
+         "fieldName": "ltm_spend_eur",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "ltm spend eur",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "color": {
+         "fieldName": "portco_name",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "portco name"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "LTM spend with shared vendor groups (EUR)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 1,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "bar_28",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "synergies",
+         "fields": [
+          {
+           "name": "vendor_group",
+           "expression": "`vendor_group`"
+          },
+          {
+           "name": "indicative_saving_eur",
+           "expression": "`indicative_saving_eur`"
+          },
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "vendor_group",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "vendor group"
+        },
+        "y": {
+         "fieldName": "indicative_saving_eur",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "indicative saving eur",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "EUR",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "color": {
+         "fieldName": "portco_name",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "portco name"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Indicative procurement saving (EUR)"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 1,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "table_29",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "synergies",
+         "fields": [
+          {
+           "name": "vendor_group",
+           "expression": "`vendor_group`"
+          },
+          {
+           "name": "spend_category",
+           "expression": "`spend_category`"
+          },
+          {
+           "name": "portco_name",
+           "expression": "`portco_name`"
+          },
+          {
+           "name": "ltm_spend_eur",
+           "expression": "`ltm_spend_eur`"
+          },
+          {
+           "name": "indicative_saving_eur",
+           "expression": "`indicative_saving_eur`"
+          },
+          {
+           "name": "portcos_using_vendor",
+           "expression": "`portcos_using_vendor`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "vendor_group",
+          "displayName": "vendor group",
+          "title": "vendor group",
+          "order": 100000,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "spend_category",
+          "displayName": "spend category",
+          "title": "spend category",
+          "order": 100001,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "portco_name",
+          "displayName": "portco name",
+          "title": "portco name",
+          "order": 100002,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         },
+         {
+          "fieldName": "ltm_spend_eur",
+          "displayName": "ltm spend eur",
+          "title": "ltm spend eur",
+          "order": 100003,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "\u20ac#,##0"
+         },
+         {
+          "fieldName": "indicative_saving_eur",
+          "displayName": "indicative saving eur",
+          "title": "indicative saving eur",
+          "order": 100004,
+          "type": "float",
+          "displayAs": "number",
+          "alignContent": "right",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "numberFormat": "\u20ac#,##0"
+         },
+         {
+          "fieldName": "portcos_using_vendor",
+          "displayName": "portcos using vendor",
+          "title": "portcos using vendor",
+          "order": 100005,
+          "type": "string",
+          "displayAs": "string",
+          "alignContent": "left",
+          "visible": true,
+          "allowSearch": false,
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "dateTimeFormat": "YYYY-MM-DD",
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Vendor spend detail"
+       },
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "invisibleColumns": [],
+       "condensed": true,
+       "withRowNumber": false
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 7,
+      "width": 6,
+      "height": 6
+     }
+    }
+   ]
+  }
+ ]
+}

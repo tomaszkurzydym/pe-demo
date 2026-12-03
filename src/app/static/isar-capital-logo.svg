@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="56" viewBox="0 0 240 56">
+  <rect x="2" y="4" width="48" height="48" rx="10" fill="#0B2545"/>
+  <path d="M8 40 L20 20 L27 30 L33 22 L44 40 Z" fill="#FFFFFF"/>
+  <path d="M17 25 L20 20 L23 25 L21 24 Z" fill="#8DA9C4"/>
+  <path d="M8 45 C 15 41, 21 49, 28 45 S 40 41, 44 45" stroke="#4FA3E0" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <text x="60" y="30" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="700" fill="#0B2545" letter-spacing="1">ISAR CAPITAL</text>
+  <text x="61" y="46" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4A6380" letter-spacing="2.6">PARTNERS · MÜNCHEN</text>
+</svg>
