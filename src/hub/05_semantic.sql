@@ -4,7 +4,7 @@ COMMENT 'Isar standard PortCo financial metrics (EUR at monthly average FX; bala
 WITH METRICS LANGUAGE YAML AS $$
 version: 0.1
 source: |
-  SELECT f.*, p.country, p.sector, p.deal_lead, p.operating_partner FROM ${hub_catalog}.portfolio.fact_pnl_monthly f
+  SELECT f.*, max(f.month) OVER () latest_month, p.country, p.sector, p.deal_lead, p.operating_partner FROM ${hub_catalog}.portfolio.fact_pnl_monthly f
   JOIN ${hub_catalog}.reference.dim_portco p USING (portco_id) WHERE f.revenue_eur IS NOT NULL
 dimensions:
   - name: PortCo
@@ -42,12 +42,12 @@ measures:
     expr: SUM(ebitda_eur) / SUM(py_ebitda_eur) - 1
   - name: Capex EUR
     expr: SUM(capex_eur)
-  - name: Closing net debt EUR
-    expr: MAX_BY(net_debt_eur, month)
-  - name: LTM EBITDA EUR
-    expr: MAX_BY(ltm_ebitda_eur, month)
-  - name: Net leverage
-    expr: MAX_BY(net_debt_local / ltm_ebitda_local, month)
+  - name: Current net debt EUR
+    expr: SUM(net_debt_eur) FILTER (WHERE month = latest_month)
+  - name: Current LTM EBITDA EUR
+    expr: SUM(ltm_ebitda_eur) FILTER (WHERE month = latest_month)
+  - name: Current net leverage
+    expr: SUM(net_debt_eur) FILTER (WHERE month = latest_month) / SUM(ltm_ebitda_eur) FILTER (WHERE month = latest_month)
 $$;
 COMMENT ON TABLE ${hub_catalog}.portfolio.fact_pnl_monthly IS 'One row per PortCo and month: P&L, cash, net debt, capex, budget and prior year, in EUR and local currency. EBITDA = revenue - COGS - personnel - rent - other opex.';
 COMMENT ON TABLE ${hub_catalog}.portfolio.fact_covenant_outlook IS 'Quarterly net-leverage covenant tests: kind=Actual from reported numbers, kind=Forecast from ai_forecast. breach=true means projected leverage exceeds the threshold in force on that date.';

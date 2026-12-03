@@ -34,7 +34,9 @@ bud AS (
   UNION ALL SELECT 'WISLA', month, reporting_line, budget_pln::double FROM ${wisla_catalog}.finance.budget_monthly
   UNION ALL SELECT 'MATTERHORN', to_date(month), std_account, budget_local::double
     FROM read_files('/Volumes/${hub_catalog}/landing/files/matterhorn/budget/', format => 'csv', header => true)
-  UNION ALL SELECT portco_id, month, std_account, budget_local FROM ${hub_catalog}.portfolio.stg_mazury_budget),
+  UNION ALL SELECT b.portco_id, b.month, m.std_account, sum(b.budget_local) FROM ${hub_catalog}.portfolio.stg_mazury_budget b
+    JOIN ${hub_catalog}.portfolio.map_chart_of_accounts m ON m.portco_id = b.portco_id AND m.local_account = b.local_account
+    WHERE m.std_account != 'NONE' GROUP BY ALL),
 base AS (
   SELECT coalesce(a.portco_id, b.portco_id) portco_id, coalesce(a.month, b.month) month, coalesce(a.std_account, b.std_account) std_account,
          a.actual_local, b.budget_local

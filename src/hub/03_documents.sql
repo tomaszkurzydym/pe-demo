@@ -1,8 +1,15 @@
 -- Board packs and management reports (PDF) -> parsed text chunks for the Portfolio Copilot and Genie.
-CREATE OR REPLACE TABLE ${hub_catalog}.ai.documents_parsed COMMENT 'ai_parse_document output for every PortCo PDF in the landing volume' AS
-SELECT _metadata.file_name file_name, path, ai_parse_document(content) parsed, current_timestamp() parsed_at
-FROM read_files('/Volumes/${hub_catalog}/landing/files/', format => 'binaryFile', recursiveFileLookup => true, pathGlobFilter => '*.pdf')
-;
+-- Incremental: only new or re-uploaded PDFs are parsed, so the CFO portal upload flow stays fast.
+CREATE TABLE IF NOT EXISTS ${hub_catalog}.ai.documents_parsed (file_name string, path string, parsed variant, parsed_at timestamp, modified_at timestamp)
+COMMENT 'ai_parse_document output for every PortCo PDF in the landing volume';
+MERGE INTO ${hub_catalog}.ai.documents_parsed t
+USING (SELECT _metadata.file_name file_name, path, _metadata.file_modification_time modified_at, content
+       FROM read_files('/Volumes/${hub_catalog}/landing/files/', format => 'binaryFile', recursiveFileLookup => true, pathGlobFilter => '*.pdf')) s
+ON t.path = s.path
+WHEN MATCHED AND s.modified_at > t.modified_at THEN
+  UPDATE SET parsed = ai_parse_document(s.content), parsed_at = current_timestamp(), modified_at = s.modified_at
+WHEN NOT MATCHED THEN
+  INSERT (file_name, path, parsed, parsed_at, modified_at) VALUES (s.file_name, s.path, ai_parse_document(s.content), current_timestamp(), s.modified_at);
 CREATE OR REPLACE TABLE ${hub_catalog}.ai.document_chunks COMMENT 'One row per parsed element (text, table, header) of PortCo board packs, for retrieval with citations'
 TBLPROPERTIES (delta.enableChangeDataFeed = true) AS
 WITH e AS (

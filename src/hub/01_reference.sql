@@ -13,7 +13,7 @@ CREATE OR REPLACE TABLE ${hub_catalog}.reference.vendor_master_truth AS SELECT *
 CREATE OR REPLACE TABLE ${hub_catalog}.reference.fund_performance_quarterly AS SELECT * EXCEPT (_rescued_data) FROM read_files('/Volumes/${hub_catalog}/landing/files/reference/fund_performance_quarterly.csv', format => 'csv', header => true, schemaHints => 'valuation_date date');
 CREATE OR REPLACE TABLE ${hub_catalog}.reference.access_policy AS SELECT * EXCEPT (_rescued_data) FROM read_files('/Volumes/${hub_catalog}/landing/files/reference/access_policy.csv', format => 'csv', header => true);
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_gl (portco_id string, month date, local_account string, local_account_name string, amount_local double, source_file string, extracted_at timestamp) COMMENT 'Mazury Foods GL lines extracted from the data-room Excel by Day-1 AI onboarding';
-CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_budget (portco_id string, month date, std_account string, budget_local double);
+CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_budget (portco_id string, month date, local_account string, budget_local double);
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_kpis (portco_id string, month date, kpi string, value double, unit string);
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.portfolio.stg_mazury_vendor_ltm (portco_id string, vendor_name string, spend_category string, month date, invoice_count int, amount_local double);
 CREATE TABLE IF NOT EXISTS ${hub_catalog}.ai.coa_mapping_proposed (portco_id string, local_account string, local_account_name string, std_account string, confidence double, rationale string, method string, status string, approved_by string, proposed_at timestamp);

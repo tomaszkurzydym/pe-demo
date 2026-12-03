@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
+import tempfile
 import time
 
 from databricks.sdk import WorkspaceClient
@@ -64,7 +66,14 @@ def main() -> None:
         assert r.status.state.value == "SUCCEEDED", r.status.error
     if wait_compute(api) == "STOPPED":
         api("POST", f"/api/2.0/apps/{APP}/start")
-    subprocess.run(["databricks", "sync", os.path.join(ROOT, "src", "app"), SRC, "--full", *prof], check=True, stdout=subprocess.DEVNULL)
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(os.path.join(ROOT, "src", "app"), tmp, dirs_exist_ok=True)
+        yml = os.path.join(tmp, "app.yaml")
+        with open(yml) as f:
+            text = f.read().replace("value: isar_hub", f"value: {c}")
+        with open(yml, "w") as f:
+            f.write(text)
+        subprocess.run(["databricks", "sync", tmp, SRC, "--full", *prof], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["databricks", "apps", "deploy", APP, "--source-code-path", SRC, *prof], check=True, stdout=subprocess.DEVNULL)
     print(f"ok app: {app['url']}")
 

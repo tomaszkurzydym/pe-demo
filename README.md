@@ -34,6 +34,8 @@ python3 scripts/deploy_dashboards.py --profile hub
 python3 src/genie/deploy_genie.py --profile hub
 python3 scripts/deploy_app.py --profile hub
 ```
+The portal's "Signed in as" and Workspace selectors are a demo persona switcher; a production portal would derive the PortCo and role from the signed-in user (`X-Forwarded-Email`) and Unity Catalog groups.
+
 Before every demo run: `python3 scripts/reset_demo.py --profile hub` (Mazury mappings back to review, sign-offs cleared).
 
 ## 25-minute demo flow

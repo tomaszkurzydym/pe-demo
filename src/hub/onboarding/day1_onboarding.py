@@ -65,7 +65,7 @@ def wide_sheet(ws, header_row):
     return out
 
 
-path = next(os.path.join(FOLDER, f) for f in sorted(os.listdir(FOLDER)) if f.endswith(".xlsx"))
+path = max((os.path.join(FOLDER, f) for f in os.listdir(FOLDER) if f.endswith(".xlsx")), key=os.path.getmtime)
 wb = openpyxl.load_workbook(path, data_only=True)
 pl = wide_sheet(wb["RZiS i bilans"], header_row=5)
 budget = wide_sheet(wb["Budżet 2026"], header_row=3)
@@ -129,6 +129,13 @@ def status(r):
 
 mapped["status"] = mapped.apply(status, axis=1)
 mapped["approved_by"] = mapped.status.map({"AUTO_APPROVED": "ai-onboarding (memory match)"}).fillna("")
+# CFO decisions survive re-extraction
+cfo = spark.sql(f"SELECT local_account_name, std_account, approved_by FROM {HUB}.ai.coa_mapping_proposed "
+                f"WHERE portco_id = 'MAZURY' AND status = 'APPROVED'").toPandas().set_index("local_account_name")
+keep = mapped.local_account_name.isin(cfo.index)
+mapped.loc[keep, "std_account"] = mapped.loc[keep, "local_account_name"].map(cfo.std_account)
+mapped.loc[keep, "approved_by"] = mapped.loc[keep, "local_account_name"].map(cfo.approved_by)
+mapped.loc[keep, "status"] = "APPROVED"
 mapped["proposed_at"] = datetime.utcnow()
 spark.sql(f"DELETE FROM {HUB}.ai.coa_mapping_proposed WHERE portco_id = 'MAZURY'")
 spark.createDataFrame(mapped).write.mode("append").saveAsTable(f"{HUB}.ai.coa_mapping_proposed")
@@ -144,10 +151,8 @@ gl["extracted_at"] = datetime.utcnow()
 spark.createDataFrame(gl[["portco_id", "month", "local_account", "local_account_name", "amount_local", "source_file", "extracted_at"]]) \
     .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{HUB}.portfolio.stg_mazury_gl")
 
-m = mapped.set_index("local_account_name").std_account
-bud["std_account"] = bud.local_account_name.map(m)
 bud["portco_id"] = "MAZURY"
-bud = bud[bud.std_account.notna() & (bud.std_account != "NONE")].groupby(["portco_id", "month", "std_account"], as_index=False).budget_local.sum()
+bud = bud.rename(columns={"local_account_name": "local_account"}).groupby(["portco_id", "month", "local_account"], as_index=False).budget_local.sum()
 spark.createDataFrame(bud).write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{HUB}.portfolio.stg_mazury_budget")
 
 KPI_NAMES = {"Wolumen (t)": ("Volume (tonnes)", "count"), "Cena kakao (EUR/t, ICE)": ("Cocoa price (EUR/t)", "EUR"),
