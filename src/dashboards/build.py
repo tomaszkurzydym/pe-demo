@@ -100,7 +100,7 @@ def fields(*cols: str) -> list[dict]:
 
 
 def text(md: str, x, y, w, h):
-    return {"widget": {"name": _id("text"), "multilineTextboxSpec": {"lines": md.split("\n")}}, "position": pos(x, y, w, h)}
+    return {"widget": {"name": _id("text"), "multilineTextboxSpec": {"lines": [line + "\n" for line in md.split("\n")]}}, "position": pos(x, y, w, h)}
 
 
 def pos(x, y, w, h):
@@ -195,19 +195,19 @@ def page(name, title, layout):
 def portfolio_dashboard(catalog: str) -> dict:
     pages = [
         page("fund", "Fund overview", [
-            text("## Isar Capital Partners Fund III | powered by Cosmos OS\nEUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data", 0, 0, 6, 1),
-            counter("Gross NAV", "fund_latest", "nav_eur", 0, 1, fmt=EUR_M),
-            counter("Paid-in capital", "fund_latest", "paid_in_eur", 1, 1, fmt=EUR_M),
-            counter("Distributions", "fund_latest", "distributions_eur", 2, 1, fmt=EUR_M),
-            counter("Gross TVPI", "fund_latest", "tvpi", 3, 1, fmt=X),
-            counter("DPI", "fund_latest", "dpi", 4, 1, fmt=X),
-            counter("Gross IRR", "fund_latest", "gross_irr", 5, 1, fmt=PCT),
-            chart("bar", "NAV by portfolio company", "nav_by_portco", "valuation_date", ["fund_nav_eur"], 0, 3, 3, 6, color="portco_name", x_type="temporal", y_fmt=EUR_M, stacked=True),
-            chart("bar", "Value creation since entry (fund share)", "value_bridge", "portco_name", ["value_eur"], 3, 3, 3, 6, color="driver", y_fmt=EUR_M,
+            text("## Isar Capital Partners Fund III\npowered by **Cosmos OS** | EUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data", 0, 0, 6, 2),
+            counter("Gross NAV", "fund_latest", "nav_eur", 0, 2, fmt=EUR_M),
+            counter("Paid-in capital", "fund_latest", "paid_in_eur", 1, 2, fmt=EUR_M),
+            counter("Distributions", "fund_latest", "distributions_eur", 2, 2, fmt=EUR_M),
+            counter("Gross TVPI", "fund_latest", "tvpi", 3, 2, fmt=X),
+            counter("DPI", "fund_latest", "dpi", 4, 2, fmt=X),
+            counter("Gross IRR", "fund_latest", "gross_irr", 5, 2, fmt=PCT),
+            chart("bar", "NAV by portfolio company", "nav_by_portco", "valuation_date", ["fund_nav_eur"], 0, 4, 3, 6, color="portco_name", x_type="temporal", y_fmt=EUR_M, stacked=True),
+            chart("bar", "Value creation since entry (fund share)", "value_bridge", "portco_name", ["value_eur"], 3, 4, 3, 6, color="driver", y_fmt=EUR_M,
                   desc="EBITDA growth at entry multiple, multiple change, and net-debt reduction"),
             table("Portfolio at a glance", "portfolio_summary",
                   ["rag", "portco_name", "country", "sector", "latest_month", "ltm_revenue_eur", "ltm_ebitda_eur", "ltm_ebitda_margin", "ebitda_vs_budget",
-                   "ebitda_vs_py", "net_leverage", "covenant_headroom", "nav", "moic", "irr", "reporting_channel"], 0, 9, 6, 5,
+                   "ebitda_vs_py", "net_leverage", "covenant_headroom", "nav", "moic", "irr", "reporting_channel"], 0, 10, 6, 5,
                   formats={"ltm_revenue_eur": "€0.0,,\"m\"", "ltm_ebitda_eur": "€0.0,,\"m\"", "nav": "€0.0,,\"m\"", "ltm_ebitda_margin": "0.0%",
                            "ebitda_vs_budget": "+0.0%;-0.0%", "ebitda_vs_py": "+0.0%;-0.0%", "covenant_headroom": "0.0%", "net_leverage": "0.00\"x\"",
                            "moic": "0.00\"x\"", "irr": "0.0%"}),

@@ -96,8 +96,8 @@
       "name": "text_1",
       "multilineTextboxSpec": {
        "lines": [
-        "## Isar Capital Partners Fund III | powered by Cosmos OS",
-        "EUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data"
+        "## Isar Capital Partners Fund III\n",
+        "powered by **Cosmos OS** | EUR 850m, vintage 2023 | Munich | 4 portfolio companies in Switzerland and Poland | gross figures, synthetic data\n"
        ]
       }
      },
@@ -105,7 +105,7 @@
       "x": 0,
       "y": 0,
       "width": 6,
-      "height": 1
+      "height": 2
      }
     },
     {
@@ -152,7 +152,7 @@
      },
      "position": {
       "x": 0,
-      "y": 1,
+      "y": 2,
       "width": 1,
       "height": 2
      }
@@ -201,7 +201,7 @@
      },
      "position": {
       "x": 1,
-      "y": 1,
+      "y": 2,
       "width": 1,
       "height": 2
      }
@@ -250,7 +250,7 @@
      },
      "position": {
       "x": 2,
-      "y": 1,
+      "y": 2,
       "width": 1,
       "height": 2
      }
@@ -297,7 +297,7 @@
      },
      "position": {
       "x": 3,
-      "y": 1,
+      "y": 2,
       "width": 1,
       "height": 2
      }
@@ -344,7 +344,7 @@
      },
      "position": {
       "x": 4,
-      "y": 1,
+      "y": 2,
       "width": 1,
       "height": 2
      }
@@ -391,7 +391,7 @@
      },
      "position": {
       "x": 5,
-      "y": 1,
+      "y": 2,
       "width": 1,
       "height": 2
      }
@@ -465,7 +465,7 @@
      },
      "position": {
       "x": 0,
-      "y": 3,
+      "y": 4,
       "width": 3,
       "height": 6
      }
@@ -544,7 +544,7 @@
      },
      "position": {
       "x": 3,
-      "y": 3,
+      "y": 4,
       "width": 3,
       "height": 6
      }
@@ -1106,7 +1106,7 @@
      },
      "position": {
       "x": 0,
-      "y": 9,
+      "y": 10,
       "width": 6,
       "height": 5
      }
@@ -2793,8 +2793,8 @@
       "name": "text_26",
       "multilineTextboxSpec": {
        "lines": [
-        "### Shared vendors across PortCos",
-        "Vendor names from four ERPs resolved to parent groups with `ai_query`; indicative saving assumes 6% from group purchasing."
+        "### Shared vendors across PortCos\n",
+        "Vendor names from four ERPs resolved to parent groups with `ai_query`; indicative saving assumes 6% from group purchasing.\n"
        ]
       }
      },
