@@ -4,7 +4,8 @@ COMMENT 'Isar standard PortCo financial metrics (EUR at monthly average FX; bala
 WITH METRICS LANGUAGE YAML AS $$
 version: 0.1
 source: |
-  SELECT f.*, max(f.month) OVER () latest_month, p.country, p.sector, p.deal_lead, p.operating_partner FROM ${hub_catalog}.portfolio.fact_pnl_monthly f
+  SELECT f.*, max(f.month) OVER (PARTITION BY f.portco_id) latest_month, p.country, p.sector, p.deal_lead, p.operating_partner
+  FROM ${hub_catalog}.portfolio.fact_pnl_monthly f
   JOIN ${hub_catalog}.reference.dim_portco p USING (portco_id) WHERE f.revenue_eur IS NOT NULL
 dimensions:
   - name: PortCo
