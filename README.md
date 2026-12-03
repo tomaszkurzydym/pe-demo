@@ -36,6 +36,8 @@ python3 scripts/deploy_app.py --profile hub
 ```
 The portal's "Signed in as" and Workspace selectors are a demo persona switcher; a production portal would derive the PortCo and role from the signed-in user (`X-Forwarded-Email`) and Unity Catalog groups.
 
+Presenter access: Unity Catalog grants need account-level principals, so grant the presenter's user directly (`GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG isar_hub TO \`<email>\``, likewise for the PortCo catalogs) and add them to the `isar_partners` workspace group so row filters show all PortCos.
+
 Before every demo run: `python3 scripts/reset_demo.py --profile hub` (Mazury mappings back to review, sign-offs cleared).
 
 ## 25-minute demo flow
