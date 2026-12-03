@@ -155,7 +155,13 @@ def table(title, dataset, cols, x, y, w=6, h=6, formats=None):
         if num:
             col["numberFormat"] = formats[c]
         columns.append(col)
-    return {"widget": {"name": _id("table"), "queries": query(dataset, cols),
+    # v1 tables do not scale "%" formats, so percentages are scaled in the widget query
+    pct = [c for c in cols if formats.get(c, "").endswith("%")]
+    qcols = [f"{c}=`{c}` * 100" if c in pct else c for c in cols]
+    for col in columns:
+        if col["fieldName"] in pct:
+            col["numberFormat"] = col["numberFormat"][:-1] + '"%"'
+    return {"widget": {"name": _id("table"), "queries": query(dataset, qcols),
                        "spec": {"version": 1, "widgetType": "table", "encodings": {"columns": columns},
                                 "frame": {"showTitle": True, "title": title}, "allowHTMLByDefault": False,
                                 "itemsPerPage": 25, "paginationSize": "default", "invisibleColumns": [],

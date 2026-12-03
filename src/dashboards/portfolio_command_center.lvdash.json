@@ -588,15 +588,15 @@
           },
           {
            "name": "ltm_ebitda_margin",
-           "expression": "`ltm_ebitda_margin`"
+           "expression": "`ltm_ebitda_margin` * 100"
           },
           {
            "name": "ebitda_vs_budget",
-           "expression": "`ebitda_vs_budget`"
+           "expression": "`ebitda_vs_budget` * 100"
           },
           {
            "name": "ebitda_vs_py",
-           "expression": "`ebitda_vs_py`"
+           "expression": "`ebitda_vs_py` * 100"
           },
           {
            "name": "net_leverage",
@@ -604,7 +604,7 @@
           },
           {
            "name": "covenant_headroom",
-           "expression": "`covenant_headroom`"
+           "expression": "`covenant_headroom` * 100"
           },
           {
            "name": "nav",
@@ -616,7 +616,7 @@
           },
           {
            "name": "irr",
-           "expression": "`irr`"
+           "expression": "`irr` * 100"
           },
           {
            "name": "reporting_channel",
@@ -857,7 +857,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "0.0%"
+          "numberFormat": "0.0\"%\""
          },
          {
           "fieldName": "ebitda_vs_budget",
@@ -886,7 +886,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "+0.0%;-0.0%"
+          "numberFormat": "+0.0%;-0.0\"%\""
          },
          {
           "fieldName": "ebitda_vs_py",
@@ -915,7 +915,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "+0.0%;-0.0%"
+          "numberFormat": "+0.0%;-0.0\"%\""
          },
          {
           "fieldName": "net_leverage",
@@ -973,7 +973,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "0.0%"
+          "numberFormat": "0.0\"%\""
          },
          {
           "fieldName": "nav",
@@ -1060,7 +1060,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "0.0%"
+          "numberFormat": "0.0\"%\""
          },
          {
           "fieldName": "reporting_channel",
@@ -1456,7 +1456,7 @@
           },
           {
            "name": "headroom_pct",
-           "expression": "`headroom_pct`"
+           "expression": "`headroom_pct` * 100"
           }
          ],
          "disaggregated": true
@@ -1636,7 +1636,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "0.0%"
+          "numberFormat": "0.0\"%\""
          }
         ]
        },
@@ -2426,11 +2426,11 @@
           },
           {
            "name": "planned_progress",
-           "expression": "`planned_progress`"
+           "expression": "`planned_progress` * 100"
           },
           {
            "name": "realised_progress",
-           "expression": "`realised_progress`"
+           "expression": "`realised_progress` * 100"
           },
           {
            "name": "target_run_rate_ebitda_eur_k",
@@ -2673,7 +2673,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "0%"
+          "numberFormat": "0\"%\""
          },
          {
           "fieldName": "realised_progress",
@@ -2702,7 +2702,7 @@
           "linkTextTemplate": "{{ @ }}",
           "linkTitleTemplate": "{{ @ }}",
           "linkOpenInNewTab": true,
-          "numberFormat": "0%"
+          "numberFormat": "0\"%\""
          },
          {
           "fieldName": "target_run_rate_ebitda_eur_k",
