@@ -9,14 +9,17 @@ ON t.path = s.path
 WHEN MATCHED AND s.modified_at > t.modified_at THEN
   UPDATE SET parsed = ai_parse_document(s.content), parsed_at = current_timestamp(), modified_at = s.modified_at
 WHEN NOT MATCHED THEN
-  INSERT (file_name, path, parsed, parsed_at, modified_at) VALUES (s.file_name, s.path, ai_parse_document(s.content), current_timestamp(), s.modified_at);
+  INSERT (file_name, path, parsed, parsed_at, modified_at) VALUES (s.file_name, s.path, ai_parse_document(s.content), current_timestamp(), s.modified_at)
+WHEN NOT MATCHED BY SOURCE THEN DELETE;
 CREATE OR REPLACE TABLE ${hub_catalog}.ai.document_chunks COMMENT 'One row per parsed element (text, table, header) of PortCo board packs, for retrieval with citations'
 TBLPROPERTIES (delta.enableChangeDataFeed = true) AS
 WITH e AS (
-  SELECT file_name, posexplode(variant_get(parsed, '$.document.elements', 'ARRAY<VARIANT>')) (pos, el) FROM ${hub_catalog}.ai.documents_parsed)
+  SELECT file_name, path, modified_at, posexplode(variant_get(parsed, '$.document.elements', 'ARRAY<VARIANT>')) (pos, el) FROM ${hub_catalog}.ai.documents_parsed)
 SELECT concat(file_name, '#', pos) chunk_id, file_name,
-       upper(regexp_extract(file_name, '^([a-z]+)_', 1)) portco_id,
-       regexp_extract(file_name, '(\\d{4}_Q\\d|\\d{4}-\\d{2})', 1) period,
+       -- CFO portal uploads land in the PortCo's folder under any file name; shared board packs are prefixed by PortCo
+       upper(CASE WHEN regexp_extract(path, '/landing/files/([a-z_]+)/', 1) = 'boardpacks' THEN regexp_extract(file_name, '^([a-z]+)_', 1)
+                  ELSE regexp_extract(path, '/landing/files/([a-z_]+)/', 1) END) portco_id,
+       coalesce(nullif(regexp_extract(file_name, '(\\d{4}_Q\\d|\\d{4}-\\d{2})', 1), ''), date_format(modified_at, 'yyyy-MM')) period,
        el:type::string element_type, variant_get(el, '$.bbox[0].page_id', 'INT') + 1 page,
        el:content::string content
 FROM e WHERE length(el:content::string) > 20
