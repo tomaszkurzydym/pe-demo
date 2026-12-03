@@ -210,7 +210,9 @@ def copilot():
         st.markdown(q)
     with st.chat_message("assistant"):
         with st.spinner("Querying portfolio metrics (Genie)..."):
-            st.session_state.conv, gtext, gsql, gtable = genie_answer(q, st.session_state.conv)
+            st.session_state.conv, gtext, gsql, gtable = genie_answer(
+                "Answer only the quantitative part with a query over the governed metrics; management commentary is handled separately. "
+                f"Question: {q}", st.session_state.conv)
         with st.spinner("Reading board packs..."):
             docs = board_pack_context(q)
         ctx = "\n\n".join(f"[{r.file_name} p.{r.page}]\n{r.content[:1500]}" for r in docs.itertuples())
