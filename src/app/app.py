@@ -185,7 +185,7 @@ def genie_answer(question: str, conv: str | None):
 def board_pack_context(question: str) -> pd.DataFrame:
     ql = question.lower()
     ids = [k for k, v in PORTCO_WORDS.items() if any(x in ql for x in v)] or list(PORTCO_WORDS)
-    return sql(f"""SELECT chunk_id, file_name, page, period, content FROM {HUB}.ai.document_chunks
+    return sql(f"""SELECT chunk_id, portco_id, file_name, page, period, content FROM {HUB}.ai.document_chunks
                    WHERE portco_id IN ({','.join("'" + i + "'" for i in ids)}) AND element_type IN ('text', 'table')
                    QUALIFY dense_rank() OVER (PARTITION BY portco_id ORDER BY period_month DESC, file_name) <= 2""")
 
@@ -216,11 +216,11 @@ def copilot():
                 f"Question: {q}", st.session_state.conv)
         with st.spinner("Reading board packs..."):
             docs = board_pack_context(q)
-        ctx = "\n\n".join(f"[{r.file_name} p.{r.page}]\n{r.content[:1500]}" for r in docs.itertuples())
+        ctx = "\n\n".join(f"[{r.portco_id.title()} {r.file_name} p.{r.page}]\n{r.content[:1500]}" for r in docs.itertuples())
         data = gtable.head(30).to_csv(index=False) if gtable is not None else "(no table)"
         prompt = (f"You are the Portfolio Copilot for Isar Capital Partners, a Munich PE firm. Answer the partner's question in at most 180 words, "
                   f"in English, for an operating/managing partner. Use the numbers from the governed data first, then explain with management commentary. "
-                  f"Cite governed numbers as [Genie]. Cite board-pack facts with the exact file name and page from the excerpts, e.g. [wisla_board_pack_2026_Q3.pdf p.2]; never write a placeholder like [file p.N]. End with 1-3 concrete recommended actions. Do not invent numbers.\n\n"
+                  f"Cite governed numbers as [Genie]. Cite board-pack facts with the exact company, file name and page from the excerpt label, e.g. [Wisla wisla_board_pack_2026_Q3.pdf p.2]; never write a placeholder like [file p.N]. End with 1-3 concrete recommended actions. Do not invent numbers.\n\n"
                   f"QUESTION: {q}\n\nGOVERNED DATA (Genie): {gtext}\n{data}\n\nBOARD PACK EXCERPTS:\n{ctx}")
         with st.spinner("Writing answer..."):
             out = w.serving_endpoints.query(LLM, messages=[ChatMessage(role=ChatMessageRole.USER, content=prompt)], max_tokens=600)
@@ -231,7 +231,7 @@ def copilot():
                 st.dataframe(gtable, hide_index=True, width="stretch")
                 st.code(gsql or "", language="sql")
         with st.expander(f"Sources ({docs.file_name.nunique()} board packs)"):
-            st.dataframe(docs[["file_name", "page", "content"]], hide_index=True, width="stretch")
+            st.dataframe(docs[["portco_id", "file_name", "page", "content"]], hide_index=True, width="stretch")
         st.session_state.chat.append({"role": "assistant", "content": ans})
 
 

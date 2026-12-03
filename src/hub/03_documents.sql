@@ -15,7 +15,7 @@ CREATE OR REPLACE TABLE ${hub_catalog}.ai.document_chunks COMMENT 'One row per p
 TBLPROPERTIES (delta.enableChangeDataFeed = true) AS
 WITH e AS (
   SELECT file_name, path, modified_at, regexp_extract(file_name, '(\\d{4}_Q\\d|\\d{4}-\\d{2})', 1) p, posexplode(variant_get(parsed, '$.document.elements', 'ARRAY<VARIANT>')) (pos, el) FROM ${hub_catalog}.ai.documents_parsed)
-SELECT concat(file_name, '#', pos) chunk_id, file_name,
+SELECT concat(path, '#', pos) chunk_id, file_name,
        -- CFO portal uploads land in the PortCo's folder under any file name; shared board packs are prefixed by PortCo
        upper(CASE WHEN regexp_extract(path, '/landing/files/([a-z_]+)/', 1) = 'boardpacks' THEN regexp_extract(file_name, '^([a-z]+)_', 1)
                   ELSE regexp_extract(path, '/landing/files/([a-z_]+)/', 1) END) portco_id,
