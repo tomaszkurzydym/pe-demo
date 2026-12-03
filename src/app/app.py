@@ -93,7 +93,7 @@ def cfo_portal():
                         FROM read_files('/Volumes/{HUB}/landing/files/{pid.lower()}/', format => 'binaryFile', recursiveFileLookup => true)""") \
             if pid in ("MAZURY", "MATTERHORN") else pd.DataFrame()
         if not files.empty:
-            st.dataframe(files.sort_values("received", ascending=False).head(10), hide_index=True, use_container_width=True)
+            st.dataframe(files.sort_values("received", ascending=False).head(10), hide_index=True, width="stretch")
 
     with t2:
         m = sql(f"""SELECT local_account_name, std_account, round(confidence, 2) confidence, status, rationale FROM {HUB}.ai.coa_mapping_proposed
@@ -106,7 +106,7 @@ def cfo_portal():
             a.metric("Lines mapped by AI", len(m))
             b.metric("Auto-approved (memory match / high confidence)", int((m.status == "AUTO_APPROVED").sum()))
             c.metric("Waiting for your review", len(pend))
-            edited = st.data_editor(pend, hide_index=True, use_container_width=True, disabled=["local_account_name", "confidence", "status", "rationale"],
+            edited = st.data_editor(pend, hide_index=True, width="stretch", disabled=["local_account_name", "confidence", "status", "rationale"],
                                     column_config={"std_account": st.column_config.SelectboxColumn("Isar standard account", options=STD)},
                                     key=f"map_{pid}")
             if len(pend) and st.button(f"Approve {len(pend)} mappings and refresh portfolio", type="primary"):
@@ -118,7 +118,7 @@ def cfo_portal():
                     run_job(REFRESH_JOB, "Portfolio model refresh")
                 st.rerun()
             with st.expander("All mappings"):
-                st.dataframe(m, hide_index=True, use_container_width=True)
+                st.dataframe(m, hide_index=True, width="stretch")
 
     with t3:
         checks = sql(f"""
@@ -135,7 +135,7 @@ UNION ALL SELECT 'Forecast covenant headroom above 10% (next 4 quarters)', CASE 
   concat('Lowest forecast headroom ', format_number(cov.h * 100, 1), '%') FROM cov
 UNION ALL SELECT 'Months reported in 2026', CASE WHEN count(*) >= 11 THEN 'Pass' ELSE 'Fail' END, concat(count(*), ' of 11') FROM f WHERE year(month) = 2026""",
                      [p("p", pid)])
-        st.dataframe(checks, hide_index=True, use_container_width=True)
+        st.dataframe(checks, hide_index=True, width="stretch")
         trend = sql(f"""SELECT month, ebitda_eur / 1e6 ebitda_m_eur, budget_ebitda_eur / 1e6 budget_m_eur FROM {HUB}.portfolio.fact_pnl_monthly
                         WHERE portco_id = :p AND month BETWEEN '2025-01-01' AND '2026-11-01' ORDER BY month""", [p("p", pid)])
         if not trend.empty:
@@ -148,7 +148,7 @@ UNION ALL SELECT 'Months reported in 2026', CASE WHEN count(*) >= 11 THEN 'Pass'
                 [p("p", pid), p("u", user_email()), p("c", comment)])
             st.success("Submitted. Your operating partner has been notified.")
         st.dataframe(sql(f"SELECT * FROM {HUB}.governance.reporting_submissions WHERE portco_id = :p ORDER BY submitted_at DESC", [p("p", pid)]),
-                     hide_index=True, use_container_width=True)
+                     hide_index=True, width="stretch")
 
 
 # ------------------------------------------------------------------ Portfolio Copilot
@@ -198,7 +198,7 @@ def copilot():
                 "Is Matterhorn's churn problem getting worse? What is management doing?",
                 "What should the operating partners focus on this quarter across the portfolio?"]
     cols = st.columns(len(examples))
-    pick = next((e for c, e in zip(cols, examples) if c.button(e, use_container_width=True)), None)
+    pick = next((e for c, e in zip(cols, examples) if c.button(e, width="stretch")), None)
     for msg in st.session_state.chat:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
@@ -225,14 +225,17 @@ def copilot():
         st.markdown(ans)
         if gtable is not None and not gtable.empty:
             with st.expander("Data from Genie"):
-                st.dataframe(gtable, hide_index=True, use_container_width=True)
+                st.dataframe(gtable, hide_index=True, width="stretch")
                 st.code(gsql or "", language="sql")
         with st.expander(f"Sources ({docs.file_name.nunique()} board packs)"):
-            st.dataframe(docs[["file_name", "page", "content"]], hide_index=True, use_container_width=True)
+            st.dataframe(docs[["file_name", "page", "content"]], hide_index=True, width="stretch")
         st.session_state.chat.append({"role": "assistant", "content": ans})
 
 
 st.sidebar.image("https://upload.wikimedia.org/wikipedia/commons/6/63/Databricks_Logo.png", width=140)
 st.sidebar.markdown("**Isar Capital Partners**  \nFund III portfolio portal")
 mode = st.sidebar.radio("Workspace", ["PortCo CFO reporting", "Portfolio Copilot (partners)"])
-cfo_portal() if mode.startswith("PortCo") else copilot()
+if mode.startswith("PortCo"):
+    cfo_portal()
+else:
+    copilot()
