@@ -106,7 +106,8 @@ ai AS (
       'Previously approved mappings from another Polish PortCo:\\n', memory.examples,
       '\\nReturn the code, a confidence between 0 and 1 (lower it when the line is ambiguous or could belong to two codes) and a one-sentence English rationale. Line: ',
       l.local_account_name),
-      responseFormat => 'STRUCT<mapping:STRUCT<std_account:STRING, confidence:DOUBLE, rationale:STRING>>') r
+      responseFormat => 'STRUCT<mapping:STRUCT<std_account:STRING, confidence:DOUBLE, rationale:STRING>>',
+      modelParameters => named_struct('temperature', 0.0)) r
   FROM mazury_lines l CROSS JOIN memory CROSS JOIN coa)
 SELECT 'MAZURY' portco_id, local_account_name local_account, local_account_name,
        r:std_account::string std_account, r:confidence::double confidence, r:rationale::string rationale,
@@ -129,13 +130,12 @@ def status(r):
 
 mapped["status"] = mapped.apply(status, axis=1)
 mapped["approved_by"] = mapped.status.map({"AUTO_APPROVED": "ai-onboarding (memory match)"}).fillna("")
-# CFO decisions survive re-extraction
-cfo = spark.sql(f"SELECT local_account_name, std_account, approved_by FROM {HUB}.ai.coa_mapping_proposed "
-                f"WHERE portco_id = 'MAZURY' AND status = 'APPROVED'").toPandas().set_index("local_account_name")
-keep = mapped.local_account_name.isin(cfo.index)
-mapped.loc[keep, "std_account"] = mapped.loc[keep, "local_account_name"].map(cfo.std_account)
-mapped.loc[keep, "approved_by"] = mapped.loc[keep, "local_account_name"].map(cfo.approved_by)
-mapped.loc[keep, "status"] = "APPROVED"
+# Approved mappings (CFO or auto) survive re-extraction, so the review queue only holds new or still-unreviewed lines
+prior = spark.sql(f"SELECT local_account_name, std_account, approved_by, status FROM {HUB}.ai.coa_mapping_proposed "
+                  f"WHERE portco_id = 'MAZURY' AND status IN ('APPROVED', 'AUTO_APPROVED')").toPandas().set_index("local_account_name")
+keep = mapped.local_account_name.isin(prior.index)
+for col in ["std_account", "approved_by", "status"]:
+    mapped.loc[keep, col] = mapped.loc[keep, "local_account_name"].map(prior[col])
 mapped["proposed_at"] = datetime.utcnow()
 spark.sql(f"DELETE FROM {HUB}.ai.coa_mapping_proposed WHERE portco_id = 'MAZURY'")
 spark.createDataFrame(mapped).write.mode("append").saveAsTable(f"{HUB}.ai.coa_mapping_proposed")

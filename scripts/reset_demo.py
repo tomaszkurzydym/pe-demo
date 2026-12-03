@@ -37,7 +37,7 @@ def main() -> None:
     w.statement_execution.execute_statement(statement=f"TRUNCATE TABLE {a.hub_catalog}.governance.reporting_submissions",
                                             warehouse_id=wh, wait_timeout="30s")
     w.statement_execution.execute_statement(
-        statement=f"DELETE FROM {a.hub_catalog}.ai.coa_mapping_proposed WHERE portco_id = 'MAZURY' AND status = 'APPROVED'",
+        statement=f"DELETE FROM {a.hub_catalog}.ai.coa_mapping_proposed WHERE portco_id = 'MAZURY'",
         warehouse_id=wh, wait_timeout="30s")
     run_job(w, "PE demo - Day-1 onboarding (Mazury)")
 
