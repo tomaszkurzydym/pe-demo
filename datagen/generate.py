@@ -326,6 +326,23 @@ def valuations(std: pd.DataFrame, fx: pd.DataFrame) -> tuple[pd.DataFrame, pd.Da
     return pd.DataFrame(out), pd.DataFrame(cash_flows)
 
 
+def fund_performance(val: pd.DataFrame, cf: pd.DataFrame) -> pd.DataFrame:
+    """Fund-level gross NAV, TVPI, DPI and IRR per quarter-end across all PortCos."""
+    flows = [(r.flow_date, r.amount_eur) for r in cf.itertuples()]
+    rows = []
+    for q in sorted(val[~val.is_entry].valuation_date.unique()):
+        v = val[val.valuation_date == q]
+        nav = v.fund_nav_eur.sum()
+        f = sorted((d, a) for d, a in flows if d <= q)
+        paid_in = -sum(a for _, a in f if a < 0)
+        dist = sum(a for _, a in f if a > 0)
+        rows.append({"fund_id": FUND["fund_id"], "valuation_date": q, "portcos": len(v), "nav_eur": round(nav, 2),
+                     "paid_in_eur": round(paid_in, 2), "distributions_eur": round(dist, 2),
+                     "tvpi": round((nav + dist) / paid_in, 3), "dpi": round(dist / paid_in, 3),
+                     "gross_irr": xirr(f + [(q, nav)])})
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------- Mazury Day-1 workbook (messy, Polish)
 
 def mazury_workbook(std: pd.DataFrame, det: pd.DataFrame, bud: pd.DataFrame, ops: pd.DataFrame, ap: pd.DataFrame, cust: pd.DataFrame) -> None:
@@ -466,6 +483,7 @@ def main() -> None:
     val, cf = valuations(std, fx)
     _w(val, "reference/valuation_quarterly.csv")
     _w(cf, "reference/fund_cash_flows.csv")
+    _w(fund_performance(val, cf), "reference/fund_performance_quarterly.csv")
     _w(vendor_master(), "reference/vendor_truth_for_tests.csv")
     _w(pd.DataFrame([
         {"user_email": "partner@isar-capital.example", "persona": "Managing Partner", "portco_id": "*", "can_see_pii": False},

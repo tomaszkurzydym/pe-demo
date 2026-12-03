@@ -121,7 +121,8 @@ WITH s AS (
   SELECT 'ALPEN' portco_id, vendor_name, spend_category, to_date(left(period::string, 7) || '-01') month, invoice_count, amount_chf::double amount_local FROM ${alpen_catalog}.procurement.ap_spend_monthly
   UNION ALL SELECT 'WISLA', vendor_name, spend_category, to_date(left(period::string, 7) || '-01'), invoice_count, amount_pln::double FROM ${wisla_catalog}.procurement.ap_spend_monthly
   UNION ALL SELECT 'MATTERHORN', vendor_name, spend_category, to_date(left(period::string, 7) || '-01'), invoice_count::int, amount::double
-    FROM read_files('/Volumes/${hub_catalog}/landing/files/matterhorn/ap/', format => 'csv', header => true))
+    FROM read_files('/Volumes/${hub_catalog}/landing/files/matterhorn/ap/', format => 'csv', header => true)
+  UNION ALL SELECT portco_id, vendor_name, spend_category, month, invoice_count, amount_local FROM ${hub_catalog}.portfolio.stg_mazury_vendor_ltm)
 SELECT s.*, s.amount_local * fx.eur_per_unit_avg amount_eur FROM s
 JOIN ${hub_catalog}.reference.dim_portco p ON p.portco_id = s.portco_id
 JOIN ${hub_catalog}.reference.fx_rates fx ON fx.currency = p.currency AND fx.month = s.month
