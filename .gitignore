@@ -1,0 +1,6 @@
+datagen/out/
+__pycache__/
+.databricks/
+.venv/
+*.pyc
+.env
